@@ -222,6 +222,25 @@ ALTER TABLE store_settings ADD COLUMN IF NOT EXISTS newsletter_subtext TEXT NOT 
 
 INSERT INTO store_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING;
 
+CREATE TABLE IF NOT EXISTS newsletter_subscribers (
+  id SERIAL PRIMARY KEY,
+  email TEXT UNIQUE NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS coupons (
+  code TEXT PRIMARY KEY,
+  discount_type TEXT NOT NULL CHECK (discount_type IN ('percent', 'flat')),
+  discount_val NUMERIC(10,2) NOT NULL,
+  min_spend NUMERIC(10,2) NOT NULL DEFAULT 0,
+  max_discount NUMERIC(10,2),
+  active BOOLEAN NOT NULL DEFAULT true,
+  expiry TIMESTAMPTZ
+);
+
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS coupon_code TEXT;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS discount_amount NUMERIC(10,2) NOT NULL DEFAULT 0;
+
 CREATE INDEX IF NOT EXISTS idx_products_category ON products(category);
 CREATE INDEX IF NOT EXISTS idx_products_style ON products(style);
 CREATE INDEX IF NOT EXISTS idx_products_collection ON products(collection);

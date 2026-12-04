@@ -16,7 +16,7 @@ export async function listCustomers(req, res) {
   let where = "";
   if (q) {
     params.push(`%${q}%`);
-    where = `WHERE c.name ILIKE $1 OR c.email ILIKE $1 OR c.phone ILIKE $1`;
+    where = `WHERE (CONCAT(COALESCE(c.first_name, ''), ' ', COALESCE(c.last_name, '')) ILIKE $1 OR c.email ILIKE $1 OR c.phone ILIKE $1)`;
   }
   const { rows } = await pool.query(
     `${CUSTOMER_WITH_STATS} ${where} GROUP BY c.id ORDER BY c.joined_at DESC`,
@@ -36,7 +36,12 @@ export async function getCustomerAdmin(req, res) {
 
 // PATCH /api/admin/customers/:id
 export async function updateCustomerAdmin(req, res) {
-  const { firstName, lastName, email, phone } = req.body;
+  let { firstName, lastName, name, email, phone } = req.body;
+  if (name && !firstName && !lastName) {
+    const parts = name.trim().split(/\s+/);
+    firstName = parts[0] || "LMB";
+    lastName = parts.slice(1).join(" ") || "";
+  }
   const { rows } = await pool.query(
     `UPDATE customers SET
       first_name = COALESCE($1, first_name),

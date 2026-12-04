@@ -46,6 +46,20 @@ export async function createReview(req, res) {
        VALUES ($1, $2, $3, $4) RETURNING *`,
       [productId, customerId, rating, text],
     );
+
+    // Recalculate product rating and reviews count
+    const statsRes = await pool.query(
+      `SELECT ROUND(AVG(rating)::numeric, 1) as avg_rating, COUNT(*) as rev_count
+       FROM reviews WHERE product_id = $1`,
+      [productId],
+    );
+    if (statsRes.rows[0]) {
+      await pool.query(
+        `UPDATE products SET rating = $1, reviews_count = $2 WHERE id = $3`,
+        [Number(statsRes.rows[0].avg_rating), Number(statsRes.rows[0].rev_count), productId],
+      );
+    }
+
     const { rows: customerRows } = await pool.query(
       "SELECT first_name, last_name FROM customers WHERE id = $1",
       [customerId],

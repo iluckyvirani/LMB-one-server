@@ -2,6 +2,7 @@ import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import { pool } from "../db/pool.js";
 import { mapCustomer } from "../lib/mappers.js";
+import { verifyFirebaseIdToken } from "../lib/firebaseAuth.js";
 
 // ---- Admin (email + password) ----
 
@@ -46,38 +47,31 @@ export async function adminChangePassword(req, res) {
   res.json({ ok: true });
 }
 
-// ---- Customer (phone + OTP) ----
+// ---- Customer (phone + Firebase Phone Auth OTP) ----
 
-function genOtp() {
-  return String(Math.floor(100000 + Math.random() * 900000));
+function normalizePhone(firebasePhoneNumber) {
+  // Firebase returns E.164, e.g. "+919876543210" — store the bare 10-digit number.
+  const digits = firebasePhoneNumber.replace(/\D/g, "");
+  return digits.slice(-10);
 }
 
-export async function requestOtp(req, res) {
-  const { phone } = req.body;
-  if (!phone) return res.status(400).json({ error: "Phone is required" });
-  const code = genOtp();
-  const expiresAt = new Date(Date.now() + 5 * 60_000);
-  await pool.query(
-    `INSERT INTO otp_codes (phone, code, expires_at) VALUES ($1, $2, $3)
-     ON CONFLICT (phone) DO UPDATE SET code = $2, expires_at = $3`,
-    [phone, code, expiresAt],
-  );
-  // No SMS gateway wired up yet — log it, and return it in the response so the
-  // demo is actually usable by real visitors, not just developers with server access.
-  console.log(`[otp] ${phone} -> ${code}`);
-  res.json({ ok: true, demoCode: code });
-}
+export async function firebaseLogin(req, res) {
+  const { idToken } = req.body;
+  if (!idToken) return res.status(400).json({ error: "idToken is required" });
 
-export async function verifyOtp(req, res) {
-  const { phone, code } = req.body;
-  if (!phone || !code) return res.status(400).json({ error: "Phone and code are required" });
-
-  const { rows } = await pool.query("SELECT * FROM otp_codes WHERE phone = $1", [phone]);
-  const record = rows[0];
-  if (!record || record.code !== String(code).trim() || record.expires_at < new Date()) {
-    return res.status(400).json({ error: "Invalid or expired OTP" });
+  let decoded;
+  try {
+    decoded = await verifyFirebaseIdToken(idToken);
+  } catch (err) {
+    console.error("[firebase-login] token verification failed:", err.message);
+    return res.status(401).json({ error: "Could not verify your phone number. Please try again." });
   }
-  await pool.query("DELETE FROM otp_codes WHERE phone = $1", [phone]);
+
+  const firebasePhone = decoded.phone_number;
+  if (!firebasePhone) {
+    return res.status(400).json({ error: "No verified phone number on this sign-in" });
+  }
+  const phone = normalizePhone(firebasePhone);
 
   const existing = await pool.query("SELECT * FROM customers WHERE phone = $1", [phone]);
   let customer = existing.rows[0];

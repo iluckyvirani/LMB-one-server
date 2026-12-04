@@ -18,6 +18,7 @@ import reviewsRoutes from "./routes/reviews.routes.js";
 import contactRoutes from "./routes/contact.routes.js";
 import deliveryRoutes from "./routes/delivery.routes.js";
 import contentRoutes from "./routes/content.routes.js";
+import newsletterRoutes from "./routes/newsletter.routes.js";
 
 const app = express();
 
@@ -42,6 +43,7 @@ app.use("/api", reviewsRoutes);
 app.use("/api", contactRoutes);
 app.use("/api", deliveryRoutes);
 app.use("/api", contentRoutes);
+app.use("/api", newsletterRoutes);
 
 app.use((req, res) => {
   res.status(404).json({ error: `No route for ${req.method} ${req.path}` });

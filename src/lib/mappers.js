@@ -68,6 +68,8 @@ export function mapOrder(row, items = []) {
     items: items.map(mapOrderItem),
     subtotal: Number(row.subtotal),
     shipping: Number(row.shipping),
+    discountAmount: Number(row.discount_amount ?? 0),
+    couponCode: row.coupon_code ?? null,
     total: Number(row.total),
   };
 }
